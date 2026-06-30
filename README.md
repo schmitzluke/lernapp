@@ -1,84 +1,88 @@
 # lernapp
 
-KI-gestützte Lern-App mit Gamification. Kurse zu Sprachen und Technik — generiert von Groq, interaktiv mit Quiz, Karteikarten und ausführbarem Code.
+KI-gestützte Lern-App mit Gamification — Kurse zu Sprachen und Technik, generiert von Groq. Interaktive Lektionen mit Quiz, Karteikarten und ausführbarem Code direkt im Browser.
 
-## Features
+---
 
-- Kurse per Chat-Eingabe generieren (KI plant Lektionsstruktur automatisch)
-- Lektionstypen: Erklärung, Karteikarten (SM-2 Spaced Repetition), Quiz, Coding-Aufgaben
-- Code direkt im Browser ausführen (Python via Pyodide/WASM, andere Sprachen via Wandbox)
-- Markdown + KaTeX Rendering in Lektionen
-- XP, Streaks, Level-System
-- Organic Natural Dark Theme
+## Setup (copy-paste, der Reihe nach)
 
-## Stack
-
-- Next.js 15 (App Router), TypeScript
-- Prisma + PostgreSQL
-- NextAuth v5
-- Groq API (openai/gpt-oss-120b)
-- Tailwind CSS v4
-
-## Setup
-
-### 1. Voraussetzungen
-
-- Node.js 18+
-- PostgreSQL (lokal oder remote)
-- Groq API Key: https://console.groq.com (kostenlos)
-
-### 2. Repo klonen & Abhängigkeiten installieren
+### 1. Repo klonen
 
 ```bash
-git clone https://github.com/schmitzluke/lernapp.git
+git clone git@github.com:schmitzluke/lernapp.git
 cd lernapp
+```
+
+### 2. Dependencies installieren
+
+```bash
 npm install
 ```
 
-### 3. Umgebungsvariablen
+### 3. Datenbank starten (Docker)
+
+```bash
+docker run --name lernapp-db \
+  -e POSTGRES_USER=lernapp \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=lernapp \
+  -p 5432:5432 \
+  -d postgres:16
+```
+
+> Kein Docker? PostgreSQL direkt installieren: https://www.postgresql.org/download  
+> Dann Datenbank `lernapp` manuell anlegen und die URL in Schritt 4 anpassen.
+
+### 4. Umgebungsvariablen
 
 ```bash
 cp .env.example .env
 ```
 
-.env ausfüllen:
+`.env` öffnen und ausfüllen:
 
-```
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/lernapp"
-AUTH_SECRET="..."          # openssl rand -base64 32
+```env
+DATABASE_URL="postgresql://lernapp:password@localhost:5432/lernapp"
+AUTH_SECRET="HIER_EINEN_ZUFALLSSTRING_EINTRAGEN"
 NEXTAUTH_URL="http://localhost:3000"
-GROQ_API_KEY="gsk_..."    # von console.groq.com
+GROQ_API_KEY="gsk_..."
 ```
 
-### 4. Datenbank einrichten
+**AUTH_SECRET generieren:**
+```bash
+openssl rand -base64 32
+```
+
+**Groq API Key:** kostenlos unter https://console.groq.com → API Keys → Create API Key
+
+### 5. Datenbankschema anlegen
 
 ```bash
-npx prisma db push
+npm run db:push
 ```
 
-### 5. Starten
+### 6. App starten
 
 ```bash
 npm run dev
 ```
 
-App läuft auf http://localhost:3000
+→ http://localhost:3000
 
-## Projektstruktur
+Registrieren, einloggen, ersten Kurs erstellen — fertig.
 
-```
-app/
-  (app)/          # Authentifizierte Seiten
-    courses/      # Kursübersicht + neuen Kurs erstellen
-    learn/        # Lektionen (Text, Flashcards, Quiz, Coding)
-    dashboard/    # XP, Streak, Fortschritt
-  api/
-    ai/           # Groq-Endpunkte (structure, lesson)
-    run/          # Code-Ausführung via Wandbox
-lib/
-  auth.ts         # NextAuth Konfiguration
-  prisma.ts       # Prisma Client
-  sm2.ts          # Spaced Repetition Algorithmus
-prisma/
-  schema.prisma   # Datenbankschema
-```
+---
+
+## Features
+
+- Kurs per Texteingabe generieren lassen (KI plant Lektionsstruktur automatisch)
+- Lektionstypen: Erklärung (Markdown + KaTeX), Karteikarten (SM-2 Spaced Repetition), Quiz, Coding
+- Code direkt im Browser ausführen — Python via Pyodide (WASM, kein Server nötig), andere Sprachen via Wandbox
+- XP, Level, Streaks
+
+## Stack
+
+- Next.js 15, TypeScript, Tailwind CSS v4
+- Prisma + PostgreSQL
+- NextAuth v5
+- Groq API (`openai/gpt-oss-120b`)

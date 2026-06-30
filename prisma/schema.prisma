@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── USER ────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  passwordHash  String
+  avatar        String?
+  bio           String?
+
+  // Gamification
+  xp            Int       @default(0)
+  level         Int       @default(1)
+  streak        Int       @default(0)
+  longestStreak Int       @default(0)
+  lastActiveAt  DateTime?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  progress      UserProgress[]
+  badges        UserBadge[]
+  coursesCreated Course[]
+  followers     Follow[]  @relation("following")
+  following     Follow[]  @relation("follower")
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// ─── COURSE & LESSONS ────────────────────────────────────────────────────────
+
+enum CourseCategory {
+  LANGUAGE
+  DAWAH
+  SOCIAL
+  TECH
+  OTHER
+}
+
+enum LessonType {
+  TEXT        // Vorlesung / Erklärung
+  FLASHCARDS  // Karteikarten-Set
+  QUIZ        // Multiple Choice / Lückentext
+  IMAGE       // Bild mit Beschriftung
+  AUDIO       // Audio-Lektion
+  CODING      // Coding-Aufgabe mit Lösung (für TECH-Kurse)
+}
+
+model Course {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  title            String
+  description      String
+  category         CourseCategory @default(OTHER)
+  language         String?        // z.B. "tr" für Türkisch
+  difficulty       Int            @default(1) // 1-5
+  coverEmoji       String         @default("📚")
+  coverColor       String         @default("#6366f1")
+  isPublished      Boolean        @default(false)
+  isPublic         Boolean        @default(true)
+  totalXp          Int            @default(0)
+
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  creatorId        String
+  creator          User           @relation(fields: [creatorId], references: [id])
+
+  lessons          Lesson[]
+  progress         UserProgress[]
+
+  @@map("courses")
+}
+
+model Lesson {
+  id          String      @id @default(cuid())
+  courseId    String
+  order       Int
+  title       String
+  type        LessonType  @default(TEXT)
+  content     Json        // Flexibles JSON je nach Typ
+  xpReward    Int         @default(20)
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  course      Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress    UserProgress[]
+  cardReviews CardReview[]
+
+  @@map("lessons")
+}
+
+// ─── PROGRESS & SPACED REPETITION ────────────────────────────────────────────
+
+model UserProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  lessonId    String
+  courseId    String
+  completed   Boolean   @default(false)
+  score       Int?      // 0-100
+  xpEarned    Int       @default(0)
+  completedAt DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("user_progress")
+}
+
+// SM-2 Spaced Repetition für einzelne Flashcards
+model CardReview {
+  id            String    @id @default(cuid())
+  userId        String
+  lessonId      String
+  cardIndex     Int       // Index der Karte im Lesson-Content
+
+  // SM-2 Felder
+  easinessFactor  Float   @default(2.5)  // EF (2.5 = normal)
+  interval        Int     @default(0)    // Tage bis nächste Wiederholung
+  repetitions     Int     @default(0)    // Wie oft korrekt beantwortet
+  nextReviewAt    DateTime @default(now())
+  lastQuality     Int     @default(0)    // 0-5 letzte Bewertung
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId, cardIndex])
+  @@map("card_reviews")
+}
+
+// ─── GAMIFICATION ────────────────────────────────────────────────────────────
+
+model Badge {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  description String
+  icon        String      // Emoji oder Icon-Name
+  condition   Json        // { type: "streak", value: 7 }
+  rarity      String      @default("common") // common, rare, epic, legendary
+
+  users       UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  userId    String
+  badgeId   String
+  earnedAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge     Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+  @@map("user_badges")
+}
+
+// ─── SOCIAL ──────────────────────────────────────────────────────────────────
+
+model Follow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@map("follows")
+}
